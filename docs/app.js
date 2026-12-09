@@ -1,4 +1,3 @@
-const staticShare=true;
 const $ = id => document.getElementById(id);
 const sky = $('sky'), land = $('land'), flight = $('flight'), plane = $('plane'), drops = $('drops');
 function polygon(ctx, color, points) {
@@ -71,7 +70,7 @@ const active = [];
 const colors=[['#267b83','#73ddd0'],['#765781','#d2a5e2'],['#95634d','#ffcd84']];
 function parcel(x,y,age=0) {
   const b=document.createElement('button');
-  b.className='drop';b.type='button';b.setAttribute('aria-label','打开感恩盲盒');
+  b.className='drop';b.type='button';b.setAttribute('aria-label','打开活动盲盒');
   const art=document.createElement('canvas');art.width=30;art.height=48;
   b.append(art);drops.append(b);
   const item={b, art, x, y, age, hue:colors[Math.floor(Math.random()*colors.length)], open:null};
@@ -124,13 +123,12 @@ function animate(now){
 }
 requestAnimationFrame(animate);
 reduced.addEventListener('change',()=>{if(!reduced.matches){last=performance.now();requestAnimationFrame(animate);}});
-const note=$('note'), answer=$('answer'), save=$('save'), notice=$('notice'), history=$('history');
-const dateFormat=new Intl.DateTimeFormat('zh-CN',{dateStyle:'long'});
-let record, screenshot=false, busy=false, drawing=false;
+const note=$('note');
 const skyNote=document.querySelector('.sky-note');
 const invitation=skyNote.textContent;
+
 let usedLocally=[];
-const drawKey='gratitude-valley-drawn-questions-v1';
+const drawKey='gratitude-valley-active-health-draws-v1';
 
 function drawLocal(){
   try {
@@ -145,203 +143,16 @@ function drawLocal(){
   return question;
 }
 
-async function drawQuestion(){
-  if(staticShare) return drawLocal();
-  const response=await fetch('/api/draw',{method:'POST'});
-  if(response.status===401) return drawLocal();
-  if(!response.ok) throw new Error('Draw failed');
-  return (await response.json()).question;
-}
-
-async function openNote(){
-  if(drawing || note.open) return;
-  drawing=true;
-  let question;
-  try {
-    question=await drawQuestion();
-  } catch {
-    skyNote.textContent='暂时抽不了，请再点一次盲盒。';
-    return;
-  } finally {
-    drawing=false;
-  }
+function openNote(){
+  if(note.open) return;
+  const question=drawLocal();
   if(!question){
-    skyNote.textContent='24 张纸条都抽完啦！';
+    skyNote.textContent=prompts.length+' 张纸条都抽完啦！';
     return;
   }
   skyNote.textContent=invitation;
-  if(history.open) history.close();
-  record={id:globalThis.crypto?.randomUUID?.() || String(Date.now())+'-'+Math.random(),question};
-  screenshot=false;
-  $('download').hidden=true; notice.replaceChildren(); answer.value='';
-  $('prompt').textContent=record.question;
-  ['answer','counter','written','date'].forEach(id=>$(id).hidden=['written','date'].includes(id));
-  save.textContent='保存';syncAnswer();
+  $('prompt').textContent=question;
   note.showModal();
 }
-function syncAnswer(){
-  const chars=Array.from(answer.value);
-  if(chars.length>200)answer.value=chars.slice(0,200).join('');
-  $('counter').textContent=Array.from(answer.value).length+' / 200';
-  save.disabled=!answer.value.trim();
-}
-answer.addEventListener('input',e=>{if(!e.isComposing)syncAnswer();});
-answer.addEventListener('compositionend',syncAnswer);
-$('again').onclick=()=>{if(!busy)note.close();};
-note.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
-function signIn(target){
-  const link=document.createElement('a');link.href='/signin-with-chatgpt?return_to=%2F';link.target='_top';link.textContent='使用 ChatGPT 登录';
-  if(!staticShare)target.append(' ',link);
-}
-const localRecordsKey='gratitude-valley-saved-records-v1';
-function readLocalRecords(){
-  const rows=JSON.parse(localStorage.getItem(localRecordsKey) || '[]');
-  if(!Array.isArray(rows)) throw new Error('Invalid local records');
-  return rows;
-}
-function saveLocalRecord(entry){
-  const rows=readLocalRecords().filter(row=>row.id!==entry.id);
-  localStorage.setItem(localRecordsKey,JSON.stringify([entry,...rows]));
-}
-save.onclick=async()=>{
-  if(busy)return;
-  if(screenshot){
-    screenshot=false;
-    $('download').hidden=true;
-    ['answer','counter'].forEach(id=>$(id).hidden=false);
-    $('written').hidden=$('date').hidden=true;
-    notice.textContent='';save.textContent='保存';syncAnswer();return;
-  }
-  syncAnswer();
-  if(save.disabled)return;
-  record.answer=answer.value.trim();
-  record.created=new Date().toISOString();
-  busy=true;save.disabled=$('again').disabled=true;
-  let status='已保存至我的记录。';
-  let login=false;
-  try{
-    if(staticShare){
-      saveLocalRecord(record);
-      status='已保存到此浏览器的「我的记录」。';
-    }else{
-      const response=await fetch('/api/records',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(record)});
-      if(response.status===401)login=true;
-      if(!response.ok)throw new Error('save');
-    }
-  }catch{
-    status=login?'登录后可保存到账号。':(staticShare?'浏览器存储不可用，请下载截图留存。':'记录暂未保存到账号，可返回编辑后重试。');
-  }finally{
-    busy=false;save.disabled=$('again').disabled=false;
-  }
-  screenshot=true;
-  $('download').hidden=false;
-  ['answer','counter'].forEach(id=>$(id).hidden=true);
-  $('written').textContent=record.answer;$('written').hidden=false;
-  $('date').textContent=dateFormat.format(new Date(record.created));$('date').hidden=false;
-  note.scrollTop=0;save.textContent='返回编辑';
-  notice.textContent=status+' 现在可以用手机或电脑截图。';
-  if(login) signIn(notice);
-};
-$('journal').onclick=async()=>{
-  history.showModal();const list=$('records');list.textContent='正在读取记录…';
-  try{
-    let records;
-    if(staticShare){
-      records=readLocalRecords();
-    }else{
-      const response=await fetch('/api/records');
-      if(response.status===401){list.textContent='登录后可以查看自己的记录。';signIn(list);return;}
-      if(!response.ok)throw new Error('load');
-      records=await response.json();
-    }
-    list.replaceChildren();
-    for(const row of records){
-      const card=document.createElement('article'), question=document.createElement('strong'), body=document.createElement('p'), time=document.createElement('time');
-      question.textContent=row.question;body.textContent=row.answer;time.textContent=dateFormat.format(new Date(row.created));
-      card.append(question,body,time);list.append(card);
-    }
-    if(!records.length)list.textContent='还没有保存的纸条。';
-  }catch{list.textContent='暂时无法读取记录，请稍后重试。';}
-};
-$('closeHistory').onclick=()=>history.close();
 
-$('download').onclick=async()=>{
-  if(!screenshot || !note.open) return;
-  const entry={...record};
-  const button=$('download');
-  button.disabled=true;
-  try {
-    await document.fonts?.ready;
-    const canvas=document.createElement('canvas');
-    const width=760, scale=2, paperX=86, paperWidth=width-paperX*2;
-    canvas.width=width*scale;
-    const ctx=canvas.getContext('2d');
-    const family=getComputedStyle(answer).fontFamily;
-    const wrap=(text,font)=>{
-      ctx.font=font;
-      return text.split('\n').flatMap(paragraph=>{
-        const output=[];
-        let line='';
-        for(const character of paragraph){
-          if(line && ctx.measureText(line+character).width>paperWidth-82){
-            output.push(line);
-            line='';
-          }
-          line+=character;
-        }
-        return [...output,line];
-      });
-    };
-    const promptFont='700 23px '+family, answerFont='24px '+family;
-    const question=wrap(entry.question,promptFont), lines=wrap(entry.answer,answerFont);
-    const paperHeight=182+question.length*36+lines.length*37;
-    const height=paperHeight+142;
-    canvas.height=height*scale;
-    ctx.scale(scale,scale);
-    ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(land,0,0,width,height);
-    ctx.fillStyle='#110e25a0';
-    ctx.fillRect(0,0,width,height);
-    ctx.fillStyle='#47291e';
-    ctx.fillRect(44,45,width-88,height-90);
-    ctx.fillStyle='#a66b46';
-    ctx.fillRect(50,51,width-100,height-102);
-    ctx.fillStyle='#895334';
-    for(let y=55;y<height-55;y+=32)ctx.fillRect(54,y,width-108,26);
-    const top=69, edge=top+paperHeight, right=paperX+paperWidth;
-    const outline=[[paperX,top+2],[190,top],[265,top+3],[390,top],[520,top+2],[right,top],[right,edge-12],[right-31,edge-3],[right-95,edge-8],[right-136,edge],[right-252,edge-8],[paperX+180,edge-1],[paperX+128,edge-7],[paperX+44,edge],[paperX,edge-7]];
-    polygon(ctx,'#4b2b20',outline.map(([x,y])=>[x+4,y+6]));
-    polygon(ctx,'#fff3c4',outline);
-    for(const x of [paperX+50,right-68]){
-      ctx.fillStyle='#344e5b';ctx.fillRect(x,top-6,18,18);
-      ctx.fillStyle='#96b1b7';ctx.fillRect(x+4,top-3,10,10);
-    }
-    ctx.fillStyle='#432d27';
-    ctx.textAlign='center';ctx.font='900 33px '+family;
-    ctx.fillText($('noteTitle').textContent,width/2,top+65);
-    ctx.textAlign='left';ctx.font=promptFont;
-    let y=top+111;
-    for(const line of question){ctx.fillText(line,paperX+41,y);y+=36;}
-    ctx.strokeStyle='#a28355';ctx.setLineDash([4,4]);
-    ctx.beginPath();ctx.moveTo(paperX+41,y-9);ctx.lineTo(right-41,y-9);ctx.stroke();
-    ctx.font=answerFont;
-    y+=24;
-    for(const line of lines){ctx.fillText(line,paperX+41,y);y+=37;}
-    ctx.font='17px '+family;ctx.fillStyle='#785641';
-    ctx.fillText(dateFormat.format(new Date(entry.created)),paperX+41,y+2);
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    if(!blob) throw new Error('PNG unavailable');
-    const url=URL.createObjectURL(blob);
-    const link=document.createElement('a');
-    link.href=url;link.download='gratitude-'+entry.created.slice(0,10)+'.png';
-    document.body.append(link);link.click();link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),30000);
-  } catch {
-    if(note.open && screenshot && record.id===entry.id) {
-      notice.append(' 图片生成失败，请再试一次。');
-    }
-  } finally {
-    button.disabled=false;
-  }
-};
-
+$('again').onclick=()=>note.close();

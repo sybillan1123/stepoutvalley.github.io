@@ -1,14 +1,20 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#151628"><title>山谷盲盒 · Gratitude</title><link rel="stylesheet" href="style.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#151628"><title>主动健康，从“零”开始</title><link rel="stylesheet" href="style.css"></head>
 <body>
-<main id="sky" aria-label="星空山谷"><canvas id="land" aria-hidden="true"></canvas><div id="flight" aria-hidden="true"><canvas id="plane" width="100" height="51"></canvas></div><div id="drops"></div>
-<header class="top"><button id="journal" class="quiet">我的记录</button></header>
-<p class="sky-note" aria-live="polite">开飞机的毛儿正在空投谜之盒，请点击抽取一个盲盒喔</p></main>
-<dialog id="note" aria-labelledby="noteTitle">
-<section class="board" id="board"><div class="wood-star" aria-hidden="true">✦ ✦</div><div class="stamp" aria-hidden="true">✦</div><div class="memo" aria-hidden="true">⌁<br>⋯<br>✦</div>
-<article class="paper"><div class="pin left"></div><div class="pin right"></div><h2 id="noteTitle">GRATITUDE AIRMALL</h2><p id="prompt"></p><textarea id="answer" aria-label="填写感恩纸条" placeholder="写在这里......" rows="4"></textarea><div id="counter">0 / 200</div><p id="written" hidden></p><time id="date" hidden></time></article></section>
-<div class="actions"><button id="again">返回再抽一张</button><button id="download" hidden>下载截图</button><button id="save" class="primary">保存</button></div><p id="notice" role="status"></p>
+<main id="sky" aria-label="星空山谷">
+  <canvas id="land" aria-hidden="true"></canvas>
+  <div id="flight" aria-hidden="true"><canvas id="plane" width="100" height="51"></canvas></div>
+  <div id="drops"></div>
+  <header class="activity-theme">主动健康，从“零”开始<br>——教师21天运动零食与身心活力计划</header>
+  <p class="sky-note" aria-live="polite">开飞机的毛儿正在空投谜之盒，请点击抽取一个盲盒喔</p>
+</main>
+<dialog id="note" aria-labelledby="prompt">
+  <section class="board">
+    <article class="paper"><div class="pin left" aria-hidden="true"></div><div class="pin right" aria-hidden="true"></div><p id="prompt"></p></article>
+  </section>
+  <div class="actions"><button id="again">返回再抽一张</button></div>
 </dialog>
-<dialog id="history" aria-labelledby="historyTitle"><section class="history"><h2 id="historyTitle">我的记录</h2><div id="records"></div><button id="closeHistory">返回山谷</button></section></dialog>
-<script src="prompts.js"></script><script src="app.js"></script></body></html>
+<script src="prompts.js"></script><script src="app.js"></script>
+</body>
+</html>
